@@ -897,7 +897,28 @@ spec:
 
 ## 5. Dashboard Configurations
 
-### 5.1 GPU Cluster Overview Dashboard
+### 5.1 Cluster Management Home Dashboard
+
+**Purpose**: Central landing page providing a unified view of the entire LLM infrastructure including GPU health, inference status, training progress, and Kubernetes cluster state.
+
+**Key Sections**:
+
+| Section | Panels | Description |
+|---------|--------|-------------|
+| GPU Overview | Total GPUs, Avg Utilization, Avg Memory, Avg Temperature | High-level GPU fleet status |
+| Inference Status | Running Requests, Waiting Requests, Throughput, P99 Latency | vLLM inference health |
+| Training Status | Current Epoch, Training Loss, Tokens/sec, Progress | Active training job metrics |
+| Kubernetes Status | Total Nodes, Running Pods, Pending Pods, Failed Pods | Cluster health overview |
+| GPU Health & Alerts | XID Errors, Thermal Violations, Power Violations, Row Remap | Critical GPU error monitoring |
+
+**Key Queries**:
+- Total GPUs: `count(count by (UUID)(DCGM_FI_DEV_GPU_UTIL))`
+- Avg GPU Utilization: `avg(max by (UUID)(DCGM_FI_DEV_GPU_UTIL))`
+- Inference Throughput: `sum(vllm:avg_generation_throughput_toks_per_s)`
+- Training Progress: `avg(training_progress_percent)`
+- Running Pods: `count(kube_pod_status_phase{phase="Running"}==1)`
+
+### 5.2 GPU Cluster Overview Dashboard
 
 **Purpose**: Monitor GPU health, utilization, and resource allocation across the cluster.
 
@@ -918,7 +939,29 @@ spec:
 - High Temperature (>80C): `max by (UUID)(DCGM_FI_DEV_GPU_TEMP) > 80`
 - High Memory Usage (>95%): `max by (UUID)(DCGM_FI_DEV_FB_USED / DCGM_FI_DEV_FB_FREE) * 100 > 95`
 
-### 5.2 OKE Cluster Overview Dashboard
+### 5.3 GPU Overview Dashboard
+
+**Purpose**: Detailed view of individual GPU metrics including utilization, memory, temperature, power, and clock frequencies.
+
+**Key Panels**:
+
+| Panel | Query | Description |
+|-------|-------|-------------|
+| GPU Utilization | `max by (UUID)(DCGM_FI_DEV_GPU_UTIL)` | Per-GPU compute utilization |
+| Memory Used | `DCGM_FI_DEV_FB_USED` | Framebuffer memory used (MiB) |
+| Memory Free | `DCGM_FI_DEV_FB_FREE` | Framebuffer memory free (MiB) |
+| GPU Temperature | `max by (UUID)(DCGM_FI_DEV_GPU_TEMP)` | Per-GPU temperature (C) |
+| Power Usage | `DCGM_FI_DEV_POWER_USAGE` | Power draw per GPU (W) |
+| SM Clock | `DCGM_FI_DEV_SM_CLOCK` | SM clock frequency (MHz) |
+| Memory Clock | `DCGM_FI_DEV_MEM_CLOCK` | Memory clock frequency (MHz) |
+
+**Tensor Core Activity**:
+- Tensor Core Active: `DCGM_FI_PROF_PIPE_TENSOR_ACTIVE`
+- FP64 Active: `DCGM_FI_PROF_PIPE_FP64_ACTIVE`
+- FP32 Active: `DCGM_FI_PROF_PIPE_FP32_ACTIVE`
+- FP16 Active: `DCGM_FI_PROF_PIPE_FP16_ACTIVE`
+
+### 5.4 OKE Cluster Overview Dashboard
 
 **Purpose**: Monitor Kubernetes cluster health, pods, nodes, and services.
 
@@ -940,7 +983,27 @@ spec:
 - PIDPressure: `kube_node_status_condition{condition="PIDPressure",status="true"}`
 - NotReady: `kube_node_status_condition{condition="Ready",status="false"}`
 
-### 5.3 Training Cluster Dashboard
+### 5.5 LLM Inference Dashboard
+
+**Purpose**: Comprehensive inference monitoring with request metrics, latency distributions, and token throughput.
+
+**Key Panels**:
+
+| Panel | Query | Description |
+|-------|-------|-------------|
+| Request Rate | `rate(vllm:request_success_total[5m])` | Requests per second |
+| Running Requests | `sum(vllm:num_requests_running)` | Currently processing |
+| Waiting Requests | `sum(vllm:num_requests_waiting)` | Queue depth |
+| Avg Latency | `histogram_quantile(0.50, sum(rate(vllm:e2e_request_latency_seconds_bucket[5m])) by (le))` | P50 latency |
+| TTFT | `histogram_quantile(0.50, sum(rate(vllm:time_to_first_token_seconds_bucket[5m])) by (le))` | Time to first token |
+| Generation Throughput | `sum(vllm:avg_generation_throughput_toks_per_s)` | Tokens generated/sec |
+
+**Latency Percentiles**:
+- P50: `histogram_quantile(0.50, ...)`
+- P95: `histogram_quantile(0.95, ...)`
+- P99: `histogram_quantile(0.99, ...)`
+
+### 5.6 Training Cluster Dashboard
 
 **Purpose**: Monitor LLM training jobs, loss curves, throughput, and GPU utilization.
 
@@ -955,9 +1018,9 @@ spec:
 | GPU Resources | gpu_memory_used, gpu_memory_percent | Resource usage |
 | Gradient Monitoring | gradient_norm | Training stability |
 
-### 5.4 vLLM Inference Dashboard
+### 5.7 vLLM Inference Metrics Dashboard
 
-**Purpose**: Monitor inference server performance, latency, and throughput.
+**Purpose**: Detailed vLLM-specific metrics including KV cache, preemptions, and per-model performance.
 
 **Key Panels**:
 
@@ -1042,22 +1105,27 @@ kubectl get pods -n training
 
 ### Import Dashboards
 
+Dashboard JSON files are located in the `dashboards/` directory.
+
 ```bash
-# Import via Grafana API
-curl -X POST http://GRAFANA_IP:3000/api/dashboards/db \
-  -H "Content-Type: application/json" \
-  -u admin:admin \
-  -d @gpu-cluster-dashboard.json
+# Import all dashboards via Grafana API
+GRAFANA_URL="http://<GRAFANA_IP>:3000"
+AUTH="admin:admin"
 
-curl -X POST http://GRAFANA_IP:3000/api/dashboards/db \
-  -H "Content-Type: application/json" \
-  -u admin:admin \
-  -d @oke-cluster-dashboard.json
+# Import each dashboard
+for dashboard in cluster-home gpu-cluster-overview gpu-overview \
+                 oke-cluster-overview llm-inference training-cluster vllm-inference; do
+  curl -X POST "$GRAFANA_URL/api/dashboards/db" \
+    -H "Content-Type: application/json" \
+    -u "$AUTH" \
+    -d @dashboards/${dashboard}.json
+done
 
-curl -X POST http://GRAFANA_IP:3000/api/dashboards/db \
+# Or import individually
+curl -X POST http://<GRAFANA_IP>:3000/api/dashboards/db \
   -H "Content-Type: application/json" \
   -u admin:admin \
-  -d @training-dashboard.json
+  -d @dashboards/cluster-home.json
 ```
 
 ---
@@ -1081,15 +1149,15 @@ curl -X POST http://GRAFANA_IP:3000/api/dashboards/db \
 kubectl get pods -A -o custom-columns="NS:.metadata.namespace,POD:.metadata.name,GPU:.spec.containers[*].resources.requests.nvidia\.com/gpu"
 
 # Check Prometheus targets
-curl http://PROMETHEUS_IP:9090/api/v1/targets | jq '.data.activeTargets[] | .labels.job'
+curl http://<PROMETHEUS_IP>:9090/api/v1/targets | jq '.data.activeTargets[] | .labels.job'
 
 # Test vLLM
-curl http://VLLM_IP:8000/v1/completions \
+curl http://<VLLM_IP>:8000/v1/completions \
   -H "Content-Type: application/json" \
   -d '{"model":"llama-3-8b-instruct","prompt":"Hello","max_tokens":10}'
 
 # Check GPU utilization
-curl "http://PROMETHEUS_IP:9090/api/v1/query?query=DCGM_FI_DEV_GPU_UTIL" | jq '.data.result'
+curl "http://<PROMETHEUS_IP>:9090/api/v1/query?query=DCGM_FI_DEV_GPU_UTIL" | jq '.data.result'
 ```
 
 ---
@@ -1098,18 +1166,21 @@ curl "http://PROMETHEUS_IP:9090/api/v1/query?query=DCGM_FI_DEV_GPU_UTIL" | jq '.
 
 | Service | URL | Credentials |
 |---------|-----|-------------|
-| Grafana | http://152.70.167.251:3000 | admin/admin |
-| Prometheus | http://152.70.167.251:9090 | - |
-| AlertManager | http://152.70.167.251:9093 | - |
+| Grafana | http://<GRAFANA_IP>:3000 | admin/admin |
+| Prometheus | http://<GRAFANA_IP>:9090 | - |
+| AlertManager | http://<GRAFANA_IP>:9093 | - |
 
 ### Dashboard URLs
 
-| Dashboard | URL |
-|-----------|-----|
-| GPU Cluster Overview | http://152.70.167.251:3000/d/gpu-cluster-overview |
-| OKE Cluster Overview | http://152.70.167.251:3000/d/oke-cluster-overview |
-| Training Cluster | http://152.70.167.251:3000/d/training-cluster |
-| vLLM Inference | http://152.70.167.251:3000/d/vllm-inference |
+| Dashboard | UID | URL |
+|-----------|-----|-----|
+| Cluster Management Home | cluster-home | http://<GRAFANA_IP>:3000/d/cluster-home |
+| GPU Cluster Overview | gpu-cluster-overview | http://<GRAFANA_IP>:3000/d/gpu-cluster-overview |
+| GPU Overview | gpu-overview | http://<GRAFANA_IP>:3000/d/gpu-overview |
+| OKE Cluster Overview | oke-cluster-overview | http://<GRAFANA_IP>:3000/d/oke-cluster-overview |
+| LLM Inference | llm-inference | http://<GRAFANA_IP>:3000/d/llm-inference |
+| Training Cluster | training-cluster | http://<GRAFANA_IP>:3000/d/training-cluster |
+| vLLM Inference | vllm-inference | http://<GRAFANA_IP>:3000/d/vllm-inference |
 
 ---
 
@@ -1125,6 +1196,6 @@ curl "http://PROMETHEUS_IP:9090/api/v1/query?query=DCGM_FI_DEV_GPU_UTIL" | jq '.
 
 ---
 
-*Document Version: 1.0*
+*Document Version: 2.0*
 *Last Updated: 2026-01-19*
-*Author: AI CoE Team*
+*Author: Deepak Soni*
