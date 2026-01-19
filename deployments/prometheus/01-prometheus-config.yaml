@@ -1,0 +1,161 @@
+# Prometheus Configuration
+# Author: Deepak Soni
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: prometheus-config
+  namespace: llm-observability
+data:
+  prometheus.yml: |
+    global:
+      scrape_interval: 15s
+      evaluation_interval: 15s
+      external_labels:
+        cluster: 'oci-llm-cluster'
+        environment: 'production'
+
+    # Alertmanager configuration
+    alerting:
+      alertmanagers:
+      - static_configs:
+        - targets:
+          - alertmanager:9093
+
+    # Load rules
+    rule_files:
+      - /etc/prometheus/rules/*.yaml
+
+    scrape_configs:
+      # Prometheus self-monitoring
+      - job_name: 'prometheus'
+        static_configs:
+          - targets: ['localhost:9090']
+
+      # DCGM Exporter - GPU Metrics
+      - job_name: 'dcgm-exporter'
+        kubernetes_sd_configs:
+          - role: pod
+            namespaces:
+              names:
+                - llm-observability
+        relabel_configs:
+          - source_labels: [__meta_kubernetes_pod_label_app]
+            action: keep
+            regex: dcgm-exporter
+          - source_labels: [__meta_kubernetes_pod_ip]
+            action: replace
+            target_label: __address__
+            regex: (.+)
+            replacement: ${1}:9400
+
+      # Node Exporter - System Metrics
+      - job_name: 'node-exporter'
+        kubernetes_sd_configs:
+          - role: node
+        relabel_configs:
+          - source_labels: [__address__]
+            action: replace
+            target_label: __address__
+            regex: (.+):(.+)
+            replacement: ${1}:9100
+
+      # LLM Inference Servers - NIM
+      - job_name: 'nim-inference'
+        static_configs:
+          - targets:
+            - 'llama3-nim-svc.nim-bench:8000'
+            - 'mistral-nim-svc.nim-bench:8000'
+            labels:
+              framework: 'nim'
+        metrics_path: /metrics
+        scrape_interval: 10s
+
+      # LLM Inference Servers - vLLM
+      - job_name: 'vllm-inference'
+        static_configs:
+          - targets:
+            - 'vllm-llama-svc.nim-bench:8000'
+            - 'vllm-mistral-svc.nim-bench:8000'
+            labels:
+              framework: 'vllm'
+        metrics_path: /metrics
+        scrape_interval: 10s
+
+      # LLM Inference Servers - SGLang
+      - job_name: 'sglang-inference'
+        static_configs:
+          - targets:
+            - 'sglang-llama-svc.nim-bench:8000'
+            - 'sglang-mistral-svc.nim-bench:8000'
+            labels:
+              framework: 'sglang'
+        metrics_path: /metrics
+        scrape_interval: 10s
+
+      # LLM Inference Servers - TGI
+      - job_name: 'tgi-inference'
+        static_configs:
+          - targets:
+            - 'tgi-llama-svc.nim-bench:8000'
+            - 'tgi-mistral-svc.nim-bench:8000'
+            labels:
+              framework: 'tgi'
+        metrics_path: /metrics
+        scrape_interval: 10s
+
+      # Custom LLM Exporter
+      - job_name: 'llm-exporter'
+        kubernetes_sd_configs:
+          - role: pod
+            namespaces:
+              names:
+                - llm-observability
+        relabel_configs:
+          - source_labels: [__meta_kubernetes_pod_label_app]
+            action: keep
+            regex: llm-exporter
+          - source_labels: [__meta_kubernetes_pod_ip]
+            action: replace
+            target_label: __address__
+            regex: (.+)
+            replacement: ${1}:8000
+
+      # Kubernetes API Server
+      - job_name: 'kubernetes-apiservers'
+        kubernetes_sd_configs:
+          - role: endpoints
+        scheme: https
+        tls_config:
+          ca_file: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt
+          insecure_skip_verify: true
+        bearer_token_file: /var/run/secrets/kubernetes.io/serviceaccount/token
+        relabel_configs:
+          - source_labels: [__meta_kubernetes_namespace, __meta_kubernetes_service_name, __meta_kubernetes_endpoint_port_name]
+            action: keep
+            regex: default;kubernetes;https
+
+      # Kubernetes Pods
+      - job_name: 'kubernetes-pods'
+        kubernetes_sd_configs:
+          - role: pod
+        relabel_configs:
+          - source_labels: [__meta_kubernetes_pod_annotation_prometheus_io_scrape]
+            action: keep
+            regex: true
+          - source_labels: [__meta_kubernetes_pod_annotation_prometheus_io_path]
+            action: replace
+            target_label: __metrics_path__
+            regex: (.+)
+          - source_labels: [__address__, __meta_kubernetes_pod_annotation_prometheus_io_port]
+            action: replace
+            regex: ([^:]+)(?::\d+)?;(\d+)
+            replacement: $1:$2
+            target_label: __address__
+          - action: labelmap
+            regex: __meta_kubernetes_pod_label_(.+)
+          - source_labels: [__meta_kubernetes_namespace]
+            action: replace
+            target_label: kubernetes_namespace
+          - source_labels: [__meta_kubernetes_pod_name]
+            action: replace
+            target_label: kubernetes_pod_name

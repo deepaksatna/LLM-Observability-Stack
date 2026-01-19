@@ -1,0 +1,235 @@
+# Prometheus Alerting Rules for LLM Observability
+# Author: Deepak Soni
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: prometheus-rules
+  namespace: llm-observability
+data:
+  gpu-alerts.yaml: |
+    groups:
+    - name: gpu-alerts
+      rules:
+      # GPU Utilization Alerts
+      - alert: GPUHighUtilization
+        expr: DCGM_FI_DEV_GPU_UTIL > 90
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "GPU {{ $labels.gpu }} high utilization"
+          description: "GPU {{ $labels.gpu }} on {{ $labels.instance }} has been above 90% utilization for 5 minutes. Current: {{ $value }}%"
+
+      - alert: GPUCriticalUtilization
+        expr: DCGM_FI_DEV_GPU_UTIL > 98
+        for: 10m
+        labels:
+          severity: critical
+        annotations:
+          summary: "GPU {{ $labels.gpu }} critical utilization"
+          description: "GPU {{ $labels.gpu }} on {{ $labels.instance }} has been above 98% for 10 minutes. Consider scaling."
+
+      # GPU Memory Alerts
+      - alert: GPUMemoryHigh
+        expr: (DCGM_FI_DEV_FB_USED / (DCGM_FI_DEV_FB_USED + DCGM_FI_DEV_FB_FREE)) * 100 > 85
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "GPU {{ $labels.gpu }} memory high"
+          description: "GPU {{ $labels.gpu }} memory usage is above 85%. Current: {{ $value }}%"
+
+      - alert: GPUMemoryExhausted
+        expr: (DCGM_FI_DEV_FB_USED / (DCGM_FI_DEV_FB_USED + DCGM_FI_DEV_FB_FREE)) * 100 > 95
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "GPU {{ $labels.gpu }} memory exhausted"
+          description: "GPU {{ $labels.gpu }} memory usage is above 95%. Risk of OOM. Current: {{ $value }}%"
+
+      # GPU Temperature Alerts
+      - alert: GPUHighTemperature
+        expr: DCGM_FI_DEV_GPU_TEMP > 80
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "GPU {{ $labels.gpu }} high temperature"
+          description: "GPU {{ $labels.gpu }} temperature is above 80°C. Current: {{ $value }}°C"
+
+      - alert: GPUCriticalTemperature
+        expr: DCGM_FI_DEV_GPU_TEMP > 85
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "GPU {{ $labels.gpu }} critical temperature"
+          description: "GPU {{ $labels.gpu }} temperature is above 85°C. Thermal throttling may occur. Current: {{ $value }}°C"
+
+      # GPU Power Alerts
+      - alert: GPUHighPowerUsage
+        expr: DCGM_FI_DEV_POWER_USAGE > 140
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "GPU {{ $labels.gpu }} high power usage"
+          description: "GPU {{ $labels.gpu }} power usage is above 140W. Current: {{ $value }}W"
+
+  llm-alerts.yaml: |
+    groups:
+    - name: llm-inference-alerts
+      rules:
+      # Latency Alerts
+      - alert: LLMHighLatencyP95
+        expr: histogram_quantile(0.95, rate(llm_inference_latency_seconds_bucket[5m])) > 3
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "LLM inference P95 latency high"
+          description: "P95 latency is above 3 seconds for {{ $labels.job }}. Current: {{ $value }}s"
+
+      - alert: LLMHighLatencyP99
+        expr: histogram_quantile(0.99, rate(llm_inference_latency_seconds_bucket[5m])) > 5
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "LLM inference P99 latency critical"
+          description: "P99 latency is above 5 seconds for {{ $labels.job }}. Current: {{ $value }}s"
+
+      # Throughput Alerts
+      - alert: LLMLowThroughput
+        expr: rate(llm_inference_tokens_total[5m]) < 10
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "LLM throughput low"
+          description: "Token generation rate is below 10 tok/s for {{ $labels.job }}. Current: {{ $value }} tok/s"
+
+      # Error Rate Alerts
+      - alert: LLMHighErrorRate
+        expr: rate(llm_inference_errors_total[5m]) / rate(llm_inference_requests_total[5m]) > 0.01
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "LLM error rate elevated"
+          description: "Error rate is above 1% for {{ $labels.job }}. Current: {{ $value | humanizePercentage }}"
+
+      - alert: LLMCriticalErrorRate
+        expr: rate(llm_inference_errors_total[5m]) / rate(llm_inference_requests_total[5m]) > 0.05
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "LLM error rate critical"
+          description: "Error rate is above 5% for {{ $labels.job }}. Current: {{ $value | humanizePercentage }}"
+
+      # Queue Alerts
+      - alert: LLMQueueBacklog
+        expr: llm_inference_queue_depth > 50
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "LLM request queue backlog"
+          description: "Queue depth is above 50 for {{ $labels.job }}. Current: {{ $value }}"
+
+      - alert: LLMQueueCritical
+        expr: llm_inference_queue_depth > 100
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "LLM request queue critical"
+          description: "Queue depth is above 100 for {{ $labels.job }}. Consider scaling. Current: {{ $value }}"
+
+      # KV Cache Alerts
+      - alert: LLMKVCacheHigh
+        expr: llm_inference_kv_cache_usage / llm_inference_kv_cache_total > 0.9
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "LLM KV cache usage high"
+          description: "KV cache usage is above 90% for {{ $labels.job }}. Current: {{ $value | humanizePercentage }}"
+
+  node-alerts.yaml: |
+    groups:
+    - name: node-alerts
+      rules:
+      # CPU Alerts
+      - alert: NodeHighCPU
+        expr: 100 - (avg by(instance) (rate(node_cpu_seconds_total{mode="idle"}[5m])) * 100) > 85
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Node {{ $labels.instance }} high CPU"
+          description: "CPU usage is above 85% on {{ $labels.instance }}. Current: {{ $value }}%"
+
+      # Memory Alerts
+      - alert: NodeHighMemory
+        expr: (1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes) * 100 > 90
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Node {{ $labels.instance }} high memory"
+          description: "Memory usage is above 90% on {{ $labels.instance }}. Current: {{ $value }}%"
+
+      - alert: NodeCriticalMemory
+        expr: (1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes) * 100 > 95
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Node {{ $labels.instance }} critical memory"
+          description: "Memory usage is above 95% on {{ $labels.instance }}. Current: {{ $value }}%"
+
+      # Disk Alerts
+      - alert: NodeDiskSpaceLow
+        expr: (1 - node_filesystem_avail_bytes{fstype!="tmpfs"} / node_filesystem_size_bytes{fstype!="tmpfs"}) * 100 > 85
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Node {{ $labels.instance }} disk space low"
+          description: "Disk usage is above 85% on {{ $labels.instance }} ({{ $labels.mountpoint }}). Current: {{ $value }}%"
+
+      # Network Alerts
+      - alert: NodeNetworkErrors
+        expr: rate(node_network_receive_errs_total[5m]) + rate(node_network_transmit_errs_total[5m]) > 10
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Node {{ $labels.instance }} network errors"
+          description: "Network errors detected on {{ $labels.instance }}. Current: {{ $value }} errors/s"
+
+  service-alerts.yaml: |
+    groups:
+    - name: service-alerts
+      rules:
+      # Service Down Alerts
+      - alert: PrometheusTargetDown
+        expr: up == 0
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Target {{ $labels.job }} is down"
+          description: "Prometheus target {{ $labels.instance }} for job {{ $labels.job }} has been down for 5 minutes"
+
+      - alert: InferenceServerDown
+        expr: up{job=~".*inference.*"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Inference server {{ $labels.job }} is down"
+          description: "Inference server {{ $labels.instance }} has been down for 2 minutes"

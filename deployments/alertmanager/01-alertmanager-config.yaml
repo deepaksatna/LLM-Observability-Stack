@@ -1,0 +1,110 @@
+# AlertManager Configuration
+# Author: Deepak Soni
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: alertmanager-config
+  namespace: llm-observability
+data:
+  alertmanager.yml: |
+    global:
+      resolve_timeout: 5m
+      # SMTP configuration (update with your SMTP server)
+      # smtp_smarthost: 'smtp.example.com:587'
+      # smtp_from: 'alerts@example.com'
+      # smtp_auth_username: 'alerts@example.com'
+      # smtp_auth_password: 'password'
+
+    # Route tree
+    route:
+      group_by: ['alertname', 'severity', 'job']
+      group_wait: 30s
+      group_interval: 5m
+      repeat_interval: 4h
+      receiver: 'default-receiver'
+      routes:
+      # Critical alerts - immediate notification
+      - match:
+          severity: critical
+        receiver: 'critical-receiver'
+        group_wait: 10s
+        repeat_interval: 1h
+      # GPU-specific alerts
+      - match:
+          alertname: GPUCriticalTemperature
+        receiver: 'gpu-critical-receiver'
+        group_wait: 0s
+        repeat_interval: 15m
+      # LLM inference alerts
+      - match_re:
+          alertname: LLM.*
+        receiver: 'llm-receiver'
+        group_by: ['alertname', 'job']
+
+    # Receivers
+    receivers:
+    - name: 'default-receiver'
+      # Webhook for general alerts (integrate with Slack, PagerDuty, etc.)
+      webhook_configs:
+      - url: 'http://localhost:9095/webhook'
+        send_resolved: true
+
+    - name: 'critical-receiver'
+      webhook_configs:
+      - url: 'http://localhost:9095/webhook/critical'
+        send_resolved: true
+      # Uncomment for email notifications
+      # email_configs:
+      # - to: 'oncall@example.com'
+      #   send_resolved: true
+
+    - name: 'gpu-critical-receiver'
+      webhook_configs:
+      - url: 'http://localhost:9095/webhook/gpu'
+        send_resolved: true
+
+    - name: 'llm-receiver'
+      webhook_configs:
+      - url: 'http://localhost:9095/webhook/llm'
+        send_resolved: true
+
+    # Inhibition rules
+    inhibit_rules:
+    # If critical alert is firing, suppress warning alerts for the same alertname
+    - source_match:
+        severity: 'critical'
+      target_match:
+        severity: 'warning'
+      equal: ['alertname', 'instance']
+    # GPU critical temperature suppresses high utilization alerts
+    - source_match:
+        alertname: 'GPUCriticalTemperature'
+      target_match:
+        alertname: 'GPUHighUtilization'
+      equal: ['gpu', 'instance']
+
+    # Templates
+    templates:
+    - '/etc/alertmanager/templates/*.tmpl'
+---
+# AlertManager Templates
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: alertmanager-templates
+  namespace: llm-observability
+data:
+  default.tmpl: |
+    {{ define "slack.default.title" }}
+    [{{ .Status | toUpper }}{{ if eq .Status "firing" }}:{{ .Alerts.Firing | len }}{{ end }}] {{ .CommonLabels.alertname }}
+    {{ end }}
+
+    {{ define "slack.default.text" }}
+    {{ range .Alerts }}
+    *Alert:* {{ .Annotations.summary }}
+    *Severity:* {{ .Labels.severity }}
+    *Description:* {{ .Annotations.description }}
+    *Instance:* {{ .Labels.instance }}
+    {{ if .Labels.gpu }}*GPU:* {{ .Labels.gpu }}{{ end }}
+    {{ end }}
+    {{ end }}

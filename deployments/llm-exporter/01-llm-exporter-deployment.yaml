@@ -1,0 +1,98 @@
+# LLM Metrics Exporter Deployment
+# Author: Deepak Soni
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: llm-exporter-config
+  namespace: llm-observability
+data:
+  # Comma-separated list of inference server URLs to monitor
+  # Update these URLs based on your deployment
+  INFERENCE_SERVERS: "http://nim-inference:8000,http://vllm-inference:8000,http://sglang-inference:8000,http://tgi-inference:8000"
+  SCRAPE_INTERVAL: "15"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: llm-exporter
+  namespace: llm-observability
+  labels:
+    app: llm-exporter
+  annotations:
+    prometheus.io/scrape: "true"
+    prometheus.io/port: "9101"
+spec:
+  type: ClusterIP
+  ports:
+  - port: 9101
+    targetPort: 9101
+    name: metrics
+  selector:
+    app: llm-exporter
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: llm-exporter
+  namespace: llm-observability
+  labels:
+    app: llm-exporter
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: llm-exporter
+  template:
+    metadata:
+      labels:
+        app: llm-exporter
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "9101"
+    spec:
+      serviceAccountName: observability-sa
+      containers:
+      - name: llm-exporter
+        # Build and push this image to your registry
+        # docker build -t fra.ocir.io/frntrd2vyxvi/observability:llm-exporter-v1 .
+        # docker push fra.ocir.io/frntrd2vyxvi/observability:llm-exporter-v1
+        image: fra.ocir.io/frntrd2vyxvi/observability:llm-exporter-v1
+        ports:
+        - containerPort: 9101
+          name: metrics
+        env:
+        - name: EXPORTER_PORT
+          value: "9101"
+        - name: INFERENCE_SERVERS
+          valueFrom:
+            configMapKeyRef:
+              name: llm-exporter-config
+              key: INFERENCE_SERVERS
+        - name: SCRAPE_INTERVAL
+          valueFrom:
+            configMapKeyRef:
+              name: llm-exporter-config
+              key: SCRAPE_INTERVAL
+        resources:
+          requests:
+            memory: "64Mi"
+            cpu: "50m"
+          limits:
+            memory: "128Mi"
+            cpu: "100m"
+        livenessProbe:
+          httpGet:
+            path: /metrics
+            port: 9101
+          initialDelaySeconds: 10
+          periodSeconds: 30
+        readinessProbe:
+          httpGet:
+            path: /metrics
+            port: 9101
+          initialDelaySeconds: 5
+          periodSeconds: 10
+      tolerations:
+      - key: nvidia.com/gpu
+        operator: Exists
+        effect: NoSchedule

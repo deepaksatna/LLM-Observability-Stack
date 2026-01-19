@@ -1,0 +1,112 @@
+# AlertManager Deployment
+# Author: Deepak Soni
+apiVersion: v1
+kind: Service
+metadata:
+  name: alertmanager
+  namespace: llm-observability
+  labels:
+    app: alertmanager
+spec:
+  type: ClusterIP
+  ports:
+  - port: 9093
+    targetPort: 9093
+    name: web
+  selector:
+    app: alertmanager
+---
+# NodePort Service for external access
+apiVersion: v1
+kind: Service
+metadata:
+  name: alertmanager-external
+  namespace: llm-observability
+spec:
+  type: NodePort
+  ports:
+  - port: 9093
+    targetPort: 9093
+    nodePort: 30093
+    name: web
+  selector:
+    app: alertmanager
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: alertmanager
+  namespace: llm-observability
+  labels:
+    app: alertmanager
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: alertmanager
+  template:
+    metadata:
+      labels:
+        app: alertmanager
+    spec:
+      serviceAccountName: observability-sa
+      securityContext:
+        runAsUser: 0
+        runAsGroup: 0
+        fsGroup: 0
+      containers:
+      - name: alertmanager
+        image: docker.io/prom/alertmanager:v0.26.0
+        args:
+        - '--config.file=/etc/alertmanager/alertmanager.yml'
+        - '--storage.path=/alertmanager/data'
+        - '--web.external-url=http://localhost:9093'
+        - '--cluster.listen-address='
+        ports:
+        - containerPort: 9093
+          name: web
+        resources:
+          requests:
+            memory: "128Mi"
+            cpu: "100m"
+          limits:
+            memory: "256Mi"
+            cpu: "200m"
+        volumeMounts:
+        - name: alertmanager-config
+          mountPath: /etc/alertmanager/alertmanager.yml
+          subPath: alertmanager.yml
+        - name: alertmanager-templates
+          mountPath: /etc/alertmanager/templates
+        - name: alertmanager-data
+          mountPath: /alertmanager/data
+        livenessProbe:
+          httpGet:
+            path: /-/healthy
+            port: 9093
+          initialDelaySeconds: 30
+          periodSeconds: 15
+        readinessProbe:
+          httpGet:
+            path: /-/ready
+            port: 9093
+          initialDelaySeconds: 5
+          periodSeconds: 5
+      volumes:
+      - name: alertmanager-config
+        configMap:
+          name: alertmanager-config
+      - name: alertmanager-templates
+        configMap:
+          name: alertmanager-templates
+      # FSS Storage for AlertManager Data
+      - name: alertmanager-data
+        hostPath:
+          path: /mnt/coecommonfss/llmcore/2026-LLM-Observability-Stack/alertmanager-data
+          type: DirectoryOrCreate
+      nodeSelector:
+        kubernetes.io/hostname: "10.0.10.75"
+      tolerations:
+      - key: nvidia.com/gpu
+        operator: Exists
+        effect: NoSchedule

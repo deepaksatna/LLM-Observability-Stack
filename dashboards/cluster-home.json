@@ -1,0 +1,273 @@
+{
+  "id": 9,
+  "panels": [
+    {
+      "collapsed": false,
+      "gridPos": {"h": 1, "w": 24, "x": 0, "y": 0},
+      "title": "CLUSTER OVERVIEW",
+      "type": "row"
+    },
+    {
+      "fieldConfig": {"defaults": {"thresholds": {"mode": "absolute", "steps": [{"color": "blue", "value": null}]}, "unit": "short"}},
+      "gridPos": {"h": 3, "w": 3, "x": 0, "y": 1},
+      "targets": [{"expr": "count(kube_node_info)", "legendFormat": "nodes"}],
+      "title": "Total Nodes",
+      "type": "stat"
+    },
+    {
+      "fieldConfig": {"defaults": {"thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}]}, "unit": "short"}},
+      "gridPos": {"h": 3, "w": 3, "x": 3, "y": 1},
+      "targets": [{"expr": "count(count by (UUID)(DCGM_FI_DEV_GPU_UTIL))", "legendFormat": "GPUs"}],
+      "title": "Total GPUs",
+      "type": "stat"
+    },
+    {
+      "fieldConfig": {"defaults": {"max": 100, "min": 0, "thresholds": {"mode": "absolute", "steps": [{"color": "red", "value": null}, {"color": "yellow", "value": 30}, {"color": "green", "value": 60}]}, "unit": "percent"}},
+      "gridPos": {"h": 3, "w": 3, "x": 6, "y": 1},
+      "targets": [{"expr": "avg(max by (UUID)(DCGM_FI_DEV_GPU_UTIL))", "legendFormat": "util"}],
+      "title": "Avg GPU Utilization",
+      "type": "gauge"
+    },
+    {
+      "fieldConfig": {"defaults": {"thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}]}, "unit": "short"}},
+      "gridPos": {"h": 3, "w": 3, "x": 9, "y": 1},
+      "targets": [{"expr": "count(kube_pod_status_phase{phase=\"Running\"}==1)", "legendFormat": "pods"}],
+      "title": "Running Pods",
+      "type": "stat"
+    },
+    {
+      "fieldConfig": {"defaults": {"thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "yellow", "value": 1}, {"color": "red", "value": 5}]}, "unit": "short"}},
+      "gridPos": {"h": 3, "w": 3, "x": 12, "y": 1},
+      "targets": [{"expr": "count(kube_pod_status_phase{phase=\"Pending\"}==1) or vector(0)", "legendFormat": "pending"}],
+      "title": "Pending Pods",
+      "type": "stat"
+    },
+    {
+      "fieldConfig": {"defaults": {"thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "red", "value": 1}]}, "unit": "short"}},
+      "gridPos": {"h": 3, "w": 3, "x": 15, "y": 1},
+      "targets": [{"expr": "count(kube_pod_status_phase{phase=\"Failed\"}==1) or vector(0)", "legendFormat": "failed"}],
+      "title": "Failed Pods",
+      "type": "stat"
+    },
+    {
+      "fieldConfig": {"defaults": {"thresholds": {"mode": "absolute", "steps": [{"color": "blue", "value": null}]}, "unit": "short"}},
+      "gridPos": {"h": 3, "w": 3, "x": 18, "y": 1},
+      "targets": [{"expr": "count(kube_namespace_created)", "legendFormat": "ns"}],
+      "title": "Namespaces",
+      "type": "stat"
+    },
+    {
+      "fieldConfig": {"defaults": {"thresholds": {"mode": "absolute", "steps": [{"color": "blue", "value": null}]}, "unit": "short"}},
+      "gridPos": {"h": 3, "w": 3, "x": 21, "y": 1},
+      "targets": [{"expr": "count(kube_deployment_status_replicas)", "legendFormat": "deploy"}],
+      "title": "Deployments",
+      "type": "stat"
+    },
+    {
+      "collapsed": false,
+      "gridPos": {"h": 1, "w": 24, "x": 0, "y": 4},
+      "title": "TRAINING JOBS",
+      "type": "row"
+    },
+    {
+      "fieldConfig": {"defaults": {"thresholds": {"mode": "absolute", "steps": [{"color": "yellow", "value": null}, {"color": "green", "value": 1}]}, "unit": "short"}},
+      "gridPos": {"h": 4, "w": 4, "x": 0, "y": 5},
+      "targets": [{"expr": "count(training_status == 1) or vector(0)", "legendFormat": "active"}],
+      "title": "Active Training Jobs",
+      "type": "stat"
+    },
+    {
+      "fieldConfig": {"defaults": {"max": 100, "min": 0, "thresholds": {"mode": "absolute", "steps": [{"color": "red", "value": null}, {"color": "yellow", "value": 25}, {"color": "green", "value": 75}]}, "unit": "percent"}},
+      "gridPos": {"h": 4, "w": 4, "x": 4, "y": 5},
+      "targets": [{"expr": "avg(training_progress_percent)", "legendFormat": "progress"}],
+      "title": "Training Progress (Avg)",
+      "type": "gauge"
+    },
+    {
+      "fieldConfig": {"defaults": {"decimals": 4, "thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "yellow", "value": 5}, {"color": "red", "value": 15}]}, "unit": "short"}},
+      "gridPos": {"h": 4, "w": 4, "x": 8, "y": 5},
+      "targets": [{"expr": "avg(training_loss_current)", "legendFormat": "loss"}],
+      "title": "Current Loss (Avg)",
+      "type": "stat"
+    },
+    {
+      "fieldConfig": {"defaults": {"thresholds": {"mode": "absolute", "steps": [{"color": "red", "value": null}, {"color": "yellow", "value": 10000}, {"color": "green", "value": 20000}]}, "unit": "short"}},
+      "gridPos": {"h": 4, "w": 4, "x": 12, "y": 5},
+      "targets": [{"expr": "sum(training_tokens_per_second)", "legendFormat": "tok/s"}],
+      "title": "Training Throughput",
+      "type": "stat"
+    },
+    {
+      "fieldConfig": {"defaults": {"custom": {"fillOpacity": 10, "lineWidth": 2}, "unit": "short"}},
+      "gridPos": {"h": 4, "w": 8, "x": 16, "y": 5},
+      "targets": [{"expr": "training_loss_current", "legendFormat": "{{kubernetes_pod_name}}"}],
+      "title": "Training Loss Over Time",
+      "type": "timeseries"
+    },
+    {
+      "collapsed": false,
+      "gridPos": {"h": 1, "w": 24, "x": 0, "y": 9},
+      "title": "LLM INFERENCE",
+      "type": "row"
+    },
+    {
+      "fieldConfig": {"defaults": {"thresholds": {"mode": "absolute", "steps": [{"color": "yellow", "value": null}, {"color": "green", "value": 1}]}, "unit": "short"}},
+      "gridPos": {"h": 4, "w": 4, "x": 0, "y": 10},
+      "targets": [{"expr": "count(count by (kubernetes_pod_name)(vllm:num_requests_running)) or vector(0)", "legendFormat": "servers"}],
+      "title": "Inference Servers",
+      "type": "stat"
+    },
+    {
+      "fieldConfig": {"defaults": {"decimals": 2, "thresholds": {"mode": "absolute", "steps": [{"color": "red", "value": null}, {"color": "yellow", "value": 0.1}, {"color": "green", "value": 0.5}]}, "unit": "reqps"}},
+      "gridPos": {"h": 4, "w": 4, "x": 4, "y": 10},
+      "targets": [{"expr": "sum(rate(vllm:e2e_request_latency_seconds_count[1m]))", "legendFormat": "req/s"}],
+      "title": "Requests/sec",
+      "type": "stat"
+    },
+    {
+      "fieldConfig": {"defaults": {"decimals": 2, "thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "yellow", "value": 5}, {"color": "red", "value": 10}]}, "unit": "s"}},
+      "gridPos": {"h": 4, "w": 4, "x": 8, "y": 10},
+      "targets": [{"expr": "sum(rate(vllm:e2e_request_latency_seconds_sum[5m])) / sum(rate(vllm:e2e_request_latency_seconds_count[5m]))", "legendFormat": "latency"}],
+      "title": "Avg Latency",
+      "type": "stat"
+    },
+    {
+      "fieldConfig": {"defaults": {"thresholds": {"mode": "absolute", "steps": [{"color": "purple", "value": null}]}, "unit": "short"}},
+      "gridPos": {"h": 4, "w": 4, "x": 12, "y": 10},
+      "targets": [{"expr": "sum(vllm:generation_tokens_total)", "legendFormat": "tokens"}],
+      "title": "Tokens Generated",
+      "type": "stat"
+    },
+    {
+      "fieldConfig": {"defaults": {"custom": {"fillOpacity": 20, "lineWidth": 2}, "unit": "short"}},
+      "gridPos": {"h": 4, "w": 8, "x": 16, "y": 10},
+      "targets": [{"expr": "sum(vllm:avg_generation_throughput_toks_per_s)", "legendFormat": "Generation tok/s"}, {"expr": "sum(vllm:avg_prompt_throughput_toks_per_s)", "legendFormat": "Prompt tok/s"}],
+      "title": "Inference Throughput",
+      "type": "timeseries"
+    },
+    {
+      "collapsed": false,
+      "gridPos": {"h": 1, "w": 24, "x": 0, "y": 14},
+      "title": "HEALTH & ALERTS",
+      "type": "row"
+    },
+    {
+      "fieldConfig": {"defaults": {"thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "red", "value": 1}]}, "unit": "short"}},
+      "gridPos": {"h": 3, "w": 3, "x": 0, "y": 15},
+      "targets": [{"expr": "sum(max by (UUID)(DCGM_FI_DEV_XID_ERRORS)) or vector(0)", "legendFormat": "errors"}],
+      "title": "GPU XID Errors",
+      "type": "stat"
+    },
+    {
+      "fieldConfig": {"defaults": {"thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "yellow", "value": 1}, {"color": "red", "value": 10}]}, "unit": "short"}},
+      "gridPos": {"h": 3, "w": 3, "x": 3, "y": 15},
+      "targets": [{"expr": "sum(max by (UUID)(DCGM_FI_DEV_THERMAL_VIOLATION)) or vector(0)", "legendFormat": "thermal"}],
+      "title": "Thermal Violations",
+      "type": "stat"
+    },
+    {
+      "fieldConfig": {"defaults": {"thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "yellow", "value": 1}, {"color": "red", "value": 10}]}, "unit": "short"}},
+      "gridPos": {"h": 3, "w": 3, "x": 6, "y": 15},
+      "targets": [{"expr": "sum(max by (UUID)(DCGM_FI_DEV_POWER_VIOLATION)) or vector(0)", "legendFormat": "power"}],
+      "title": "Power Violations",
+      "type": "stat"
+    },
+    {
+      "fieldConfig": {"defaults": {"thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "yellow", "value": 70}, {"color": "red", "value": 80}]}, "unit": "celsius"}},
+      "gridPos": {"h": 3, "w": 3, "x": 9, "y": 15},
+      "targets": [{"expr": "avg(max by (UUID)(DCGM_FI_DEV_GPU_TEMP))", "legendFormat": "temp"}],
+      "title": "Avg GPU Temp",
+      "type": "stat"
+    },
+    {
+      "fieldConfig": {"defaults": {"thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "red", "value": 1}]}, "unit": "short"}},
+      "gridPos": {"h": 3, "w": 3, "x": 12, "y": 15},
+      "targets": [{"expr": "count(kube_node_status_condition{condition=\"DiskPressure\",status=\"true\"}==1) or vector(0)", "legendFormat": "nodes"}],
+      "title": "Node DiskPressure",
+      "type": "stat"
+    },
+    {
+      "fieldConfig": {"defaults": {"thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "red", "value": 1}]}, "unit": "short"}},
+      "gridPos": {"h": 3, "w": 3, "x": 15, "y": 15},
+      "targets": [{"expr": "count(kube_node_status_condition{condition=\"MemoryPressure\",status=\"true\"}==1) or vector(0)", "legendFormat": "nodes"}],
+      "title": "Node MemoryPressure",
+      "type": "stat"
+    },
+    {
+      "fieldConfig": {"defaults": {"thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "red", "value": 1}]}, "unit": "short"}},
+      "gridPos": {"h": 3, "w": 3, "x": 18, "y": 15},
+      "targets": [{"expr": "count(kube_node_status_condition{condition=\"Ready\",status=\"false\"}==1) or vector(0)", "legendFormat": "nodes"}],
+      "title": "Node NotReady",
+      "type": "stat"
+    },
+    {
+      "fieldConfig": {"defaults": {"thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "yellow", "value": 5}, {"color": "red", "value": 20}]}, "unit": "short"}},
+      "gridPos": {"h": 3, "w": 3, "x": 21, "y": 15},
+      "targets": [{"expr": "sum(vllm:num_requests_waiting) or vector(0)", "legendFormat": "waiting"}],
+      "title": "Inference Waiting",
+      "type": "stat"
+    },
+    {
+      "collapsed": false,
+      "gridPos": {"h": 1, "w": 24, "x": 0, "y": 18},
+      "title": "GPU UTILIZATION BY NODE",
+      "type": "row"
+    },
+    {
+      "fieldConfig": {"defaults": {"custom": {"fillOpacity": 20, "lineWidth": 2}, "max": 100, "min": 0, "unit": "percent"}},
+      "gridPos": {"h": 6, "w": 12, "x": 0, "y": 19},
+      "targets": [{"expr": "max by (Hostname, gpu)(DCGM_FI_DEV_GPU_UTIL)", "legendFormat": "{{Hostname}} GPU{{gpu}}"}],
+      "title": "GPU Utilization Over Time",
+      "type": "timeseries"
+    },
+    {
+      "fieldConfig": {"defaults": {"custom": {"fillOpacity": 20, "lineWidth": 2}, "unit": "decgbytes"}},
+      "gridPos": {"h": 6, "w": 12, "x": 12, "y": 19},
+      "targets": [{"expr": "max by (Hostname, gpu)(DCGM_FI_DEV_FB_USED) / (1024*1024*1024)", "legendFormat": "{{Hostname}} GPU{{gpu}}"}],
+      "title": "GPU Memory Usage Over Time",
+      "type": "timeseries"
+    },
+    {
+      "collapsed": false,
+      "gridPos": {"h": 1, "w": 24, "x": 0, "y": 25},
+      "title": "WORKLOAD STATUS",
+      "type": "row"
+    },
+    {
+      "fieldConfig": {"defaults": {"custom": {"align": "left"}}, "overrides": [{"matcher": {"id": "byName", "options": "Current Epoch"}, "properties": [{"id": "custom.width", "value": 100}]}]},
+      "gridPos": {"h": 5, "w": 12, "x": 0, "y": 26},
+      "targets": [{"expr": "training_epoch_current", "format": "table", "instant": true}],
+      "title": "Training Jobs Status",
+      "transformations": [{"id": "organize", "options": {"excludeByName": {"Time": true, "__name__": true, "instance": true, "job": true, "pod_template_hash": true}, "renameByName": {"Value": "Current Epoch", "kubernetes_namespace": "Namespace", "kubernetes_pod_name": "Pod"}}}],
+      "type": "table"
+    },
+    {
+      "fieldConfig": {"defaults": {"custom": {"align": "left"}}, "overrides": [{"matcher": {"id": "byName", "options": "Running Requests"}, "properties": [{"id": "custom.width", "value": 120}]}]},
+      "gridPos": {"h": 5, "w": 12, "x": 12, "y": 26},
+      "targets": [{"expr": "vllm:num_requests_running", "format": "table", "instant": true}],
+      "title": "Inference Servers Status",
+      "transformations": [{"id": "organize", "options": {"excludeByName": {"Time": true, "__name__": true, "instance": true, "job": true}, "renameByName": {"Value": "Running Requests", "kubernetes_namespace": "Namespace", "kubernetes_pod_name": "Pod"}}}],
+      "type": "table"
+    },
+    {
+      "collapsed": false,
+      "gridPos": {"h": 1, "w": 24, "x": 0, "y": 31},
+      "title": "QUICK LINKS",
+      "type": "row"
+    },
+    {
+      "gridPos": {"h": 3, "w": 24, "x": 0, "y": 32},
+      "options": {"content": "### Quick Links\n\n| Dashboard | Description |\n|-----------|-------------|\n| [GPU Cluster Overview](/d/gpu-cluster-overview) | Detailed GPU metrics, node-wise breakdown, idle/busy GPUs |\n| [OKE Cluster Overview](/d/oke-cluster-overview) | Kubernetes cluster details, pods, services, deployments |\n| [Training Cluster](/d/training-cluster) | Training job details, loss curves, throughput, timing |\n| [LLM Inference](/d/llm-inference-v2) | Inference server metrics, latency, tokens, queue status |", "mode": "markdown"},
+      "title": "Navigation",
+      "type": "text"
+    }
+  ],
+  "refresh": "15s",
+  "schemaVersion": 38,
+  "tags": ["home", "overview", "management"],
+  "time": {"from": "now-1h", "to": "now"},
+  "timezone": "browser",
+  "title": "Cluster Management Home",
+  "uid": "cluster-home",
+  "version": 1
+}
